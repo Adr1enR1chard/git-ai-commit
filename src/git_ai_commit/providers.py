@@ -20,7 +20,7 @@ from abc import ABC, abstractmethod
 # Prompt builder (shared by all providers)
 # ---------------------------------------------------------------------------
 
-def build_prompt(diff: str, config: dict) -> str:
+def build_prompt(diff: str, config: dict, regenerate_instructions: str | None) -> str:
     style = config.get("style", "conventional-commits")
     language = config.get("language", "english")
     max_length = config.get("max_length", 72)
@@ -30,6 +30,9 @@ def build_prompt(diff: str, config: dict) -> str:
     if custom_rules:
         rules_block = "Additional conventions to follow:\n"
         rules_block += "\n".join(f"- {r}" for r in custom_rules)
+
+    if regenerate_instructions:
+        rules_block += f"\n{regenerate_instructions}"
 
     style_guide = {
         "conventional-commits": (
@@ -69,7 +72,7 @@ def build_prompt(diff: str, config: dict) -> str:
 
 class BaseProvider(ABC):
     @abstractmethod
-    def generate(self, diff: str, config: dict) -> str:
+    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
         """Generate a commit message from a diff."""
         ...
 
@@ -79,15 +82,16 @@ class BaseProvider(ABC):
 # ---------------------------------------------------------------------------
 
 class OllamaProvider(BaseProvider):
-    def generate(self, diff: str, config: dict) -> str:
+    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
         try:
             import requests
         except ImportError:
             _missing("requests", "ollama")
 
-        base_url = config.get("ollama", {}).get("base_url", "http://localhost:11434")
+        base_url = config.get("ollama", {}).get(
+            "base_url", "http://localhost:11434")
         model = config.get("model", "qwen2.5-coder:7b")
-        prompt = build_prompt(diff, config)
+        prompt = build_prompt(diff, config, regenerate_instructions)
 
         try:
             resp = requests.post(
@@ -110,20 +114,23 @@ class OllamaProvider(BaseProvider):
 # ---------------------------------------------------------------------------
 
 class GroqProvider(BaseProvider):
-    def generate(self, diff: str, config: dict) -> str:
+    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
         try:
             from groq import Groq
         except ImportError:
             _missing("groq", "groq")
 
-        api_key = os.environ.get("GROQ_API_KEY") or config.get("groq", {}).get("api_key")
+        api_key = os.environ.get("GROQ_API_KEY") or config.get(
+            "groq", {}).get("api_key")
         _require_key(api_key, "GROQ_API_KEY")
 
-        model = config.get("model") or config.get("groq", {}).get("model", "llama-3.3-70b-versatile")
+        model = config.get("model") or config.get(
+            "groq", {}).get("model", "llama-3.3-70b-versatile")
         client = Groq(api_key=api_key)
         resp = client.chat.completions.create(
             model=model,
-            messages=[{"role": "user", "content": build_prompt(diff, config)}],
+            messages=[{"role": "user", "content": build_prompt(
+                diff, config, regenerate_instructions)}],
             max_tokens=200,
         )
         return resp.choices[0].message.content.strip()
@@ -134,18 +141,21 @@ class GroqProvider(BaseProvider):
 # ---------------------------------------------------------------------------
 
 class GeminiProvider(BaseProvider):
-    def generate(self, diff: str, config: dict) -> str:
+    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
         try:
             import google.generativeai as genai
         except ImportError:
             _missing("google-generativeai", "gemini")
 
-        api_key = os.environ.get("GEMINI_API_KEY") or config.get("gemini", {}).get("api_key")
+        api_key = os.environ.get("GEMINI_API_KEY") or config.get(
+            "gemini", {}).get("api_key")
         _require_key(api_key, "GEMINI_API_KEY")
 
-        model = config.get("model") or config.get("gemini", {}).get("model", "gemini-2.0-flash")
+        model = config.get("model") or config.get(
+            "gemini", {}).get("model", "gemini-2.0-flash")
         genai.configure(api_key=api_key)
-        result = genai.GenerativeModel(model).generate_content(build_prompt(diff, config))
+        result = genai.GenerativeModel(
+            model).generate_content(build_prompt(diff, config, regenerate_instructions))
         return result.text.strip()
 
 
@@ -154,20 +164,24 @@ class GeminiProvider(BaseProvider):
 # ---------------------------------------------------------------------------
 
 class OpenAIProvider(BaseProvider):
-    def generate(self, diff: str, config: dict) -> str:
+    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
         try:
             from openai import OpenAI
         except ImportError:
             _missing("openai", "openai")
 
-        api_key = os.environ.get("OPENAI_API_KEY") or config.get("openai", {}).get("api_key", "sk-dummy")
-        base_url = config.get("openai", {}).get("base_url", "https://api.openai.com/v1")
-        model = config.get("model") or config.get("openai", {}).get("model", "gpt-4o-mini")
+        api_key = os.environ.get("OPENAI_API_KEY") or config.get(
+            "openai", {}).get("api_key", "sk-dummy")
+        base_url = config.get("openai", {}).get(
+            "base_url", "https://api.openai.com/v1")
+        model = config.get("model") or config.get(
+            "openai", {}).get("model", "gpt-4o-mini")
 
         client = OpenAI(api_key=api_key, base_url=base_url)
         resp = client.chat.completions.create(
             model=model,
-            messages=[{"role": "user", "content": build_prompt(diff, config)}],
+            messages=[{"role": "user", "content": build_prompt(
+                diff, config, regenerate_instructions)}],
             max_tokens=200,
         )
         return resp.choices[0].message.content.strip()
@@ -189,7 +203,8 @@ def get_provider(config: dict) -> BaseProvider:
     name = config.get("provider", "ollama").lower()
     cls = PROVIDERS.get(name)
     if not cls:
-        print(f"✗ Unknown provider '{name}'. Choose from: {', '.join(PROVIDERS)}", file=sys.stderr)
+        print(
+            f"✗ Unknown provider '{name}'. Choose from: {', '.join(PROVIDERS)}", file=sys.stderr)
         sys.exit(1)
     return cls()
 
@@ -199,11 +214,13 @@ def get_provider(config: dict) -> BaseProvider:
 # ---------------------------------------------------------------------------
 
 def _missing(package: str, provider: str) -> None:
-    print(f"✗ Missing package '{package}'. Run: pip install git-ai-commit[{provider}]", file=sys.stderr)
+    print(
+        f"✗ Missing package '{package}'. Run: pip install git-ai-commit[{provider}]", file=sys.stderr)
     sys.exit(1)
 
 
 def _require_key(key: str | None, env_var: str) -> None:
     if not key:
-        print(f"✗ Missing API key. Set the {env_var} environment variable.", file=sys.stderr)
+        print(
+            f"✗ Missing API key. Set the {env_var} environment variable.", file=sys.stderr)
         sys.exit(1)

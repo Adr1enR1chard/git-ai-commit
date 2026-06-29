@@ -29,7 +29,8 @@ def main(dry_run, yes, provider, model, config):
     # Check staged files
     files = get_staged_files()
     if not files:
-        click.echo(click.style("✗ No staged files found. Run `git add` first.", fg="red"))
+        click.echo(click.style(
+            "✗ No staged files found. Run `git add` first.", fg="red"))
         sys.exit(1)
 
     click.echo(click.style(f"→ {len(files)} staged file(s):", fg="cyan"))
@@ -46,43 +47,48 @@ def main(dry_run, yes, provider, model, config):
     if len(diff) > MAX_DIFF_CHARS:
         diff = diff[:MAX_DIFF_CHARS] + "\n... [diff truncated]"
 
-    click.echo(click.style(f"\n⚙ Using {cfg['provider']} / {cfg['model']}...", fg="yellow"))
+    click.echo(click.style(
+        f"\n⚙  Using {cfg['provider']} / {cfg['model']}...", fg="yellow"))
 
     llm = get_provider(cfg)
     message = llm.generate(diff, cfg)
 
-    click.echo(click.style("\n✦ Suggested commit message:", fg="green", bold=True))
+    click.echo(click.style(
+        "\n✦ Suggested commit message:", fg="green", bold=True))
     click.echo(click.style(f"\n  {message}\n", bold=True))
 
     if dry_run:
         click.echo(click.style("Dry-run mode: no commit made.", fg="yellow"))
         return
 
-    if not yes:
-        action = click.prompt(
-            "  [c]onfirm  [e]dit  [r]egenerate  [q]uit",
-            default="c",
-        ).strip().lower()
+    while not yes:
+        click.echo("  [c]onfirm  [e]dit  [r]egenerate  [q]uit")
+        action = click.getchar().lower()
+        if action in ("\r", "\n"):
+            action = "c"
 
         if action == "q":
             click.echo("Aborted.")
             sys.exit(0)
 
         elif action == "r":
+            instructions = click.prompt("Regenerating instructions (optional)",
+                                        default=None, show_default=False)
+            if instructions is not None:
+                instructions = f"\n\nPlease provide a new commit message based on the revised instructions {instructions}. The previous message was:\n" + message
             click.echo(click.style("\n⟳ Regenerating...", fg="yellow"))
-            message = llm.generate(diff, cfg)
+            message = llm.generate(
+                diff, cfg, regenerate_instructions=instructions)
             click.echo(click.style(f"\n  {message}\n", bold=True))
-            if not click.confirm("Confirm this message?"):
-                click.echo("Aborted.")
-                sys.exit(0)
 
         elif action == "e":
-            message = click.edit(message)
-            if not message:
-                click.echo("Aborted.")
-                sys.exit(0)
-            message = message.strip()
-            click.echo(click.style(f"\n  {message}\n", bold=True))
+            edited_message = click.edit(message, require_save=True)
+            if edited_message is not None:
+                message = edited_message.strip()
+                click.echo(click.style(f"\n  {message}\n", bold=True))
+
+        elif action == "c":
+            yes = True
 
     commit(message)
     click.echo(click.style("✓ Committed!", fg="green", bold=True))
