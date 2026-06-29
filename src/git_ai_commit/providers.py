@@ -20,7 +20,7 @@ from abc import ABC, abstractmethod
 # Prompt builder (shared by all providers)
 # ---------------------------------------------------------------------------
 
-def build_prompt(diff: str, config: dict, regenerate_instructions: str | None) -> str:
+def build_prompt(diff: str, config: dict, regeneration_command: str | None) -> str:
     style = config.get("style", "conventional-commits")
     language = config.get("language", "english")
     max_length = config.get("max_length", 72)
@@ -31,8 +31,8 @@ def build_prompt(diff: str, config: dict, regenerate_instructions: str | None) -
         rules_block = "Additional conventions to follow:\n"
         rules_block += "\n".join(f"- {r}" for r in custom_rules)
 
-    if regenerate_instructions:
-        rules_block += f"\n{regenerate_instructions}"
+    if regeneration_command:
+        rules_block += f"\nRegeneration Command:\n{regeneration_command}"
 
     style_guide = {
         "conventional-commits": (
@@ -72,7 +72,7 @@ def build_prompt(diff: str, config: dict, regenerate_instructions: str | None) -
 
 class BaseProvider(ABC):
     @abstractmethod
-    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
+    def generate(self, diff: str, config: dict, regeneration_command: str | None = None) -> str:
         """Generate a commit message from a diff."""
         ...
 
@@ -82,7 +82,7 @@ class BaseProvider(ABC):
 # ---------------------------------------------------------------------------
 
 class OllamaProvider(BaseProvider):
-    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
+    def generate(self, diff: str, config: dict, regeneration_command: str | None = None) -> str:
         try:
             import requests
         except ImportError:
@@ -91,7 +91,7 @@ class OllamaProvider(BaseProvider):
         base_url = config.get("ollama", {}).get(
             "base_url", "http://localhost:11434")
         model = config.get("model", "qwen2.5-coder:7b")
-        prompt = build_prompt(diff, config, regenerate_instructions)
+        prompt = build_prompt(diff, config, regeneration_command)
 
         try:
             resp = requests.post(
@@ -114,7 +114,7 @@ class OllamaProvider(BaseProvider):
 # ---------------------------------------------------------------------------
 
 class GroqProvider(BaseProvider):
-    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
+    def generate(self, diff: str, config: dict, regeneration_command: str | None = None) -> str:
         try:
             from groq import Groq
         except ImportError:
@@ -130,7 +130,7 @@ class GroqProvider(BaseProvider):
         resp = client.chat.completions.create(
             model=model,
             messages=[{"role": "user", "content": build_prompt(
-                diff, config, regenerate_instructions)}],
+                diff, config, regeneration_command)}],
             max_tokens=200,
         )
         return resp.choices[0].message.content.strip()
@@ -141,7 +141,7 @@ class GroqProvider(BaseProvider):
 # ---------------------------------------------------------------------------
 
 class GeminiProvider(BaseProvider):
-    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
+    def generate(self, diff: str, config: dict, regeneration_command: str | None = None) -> str:
         try:
             import google.generativeai as genai
         except ImportError:
@@ -155,7 +155,7 @@ class GeminiProvider(BaseProvider):
             "gemini", {}).get("model", "gemini-2.0-flash")
         genai.configure(api_key=api_key)
         result = genai.GenerativeModel(
-            model).generate_content(build_prompt(diff, config, regenerate_instructions))
+            model).generate_content(build_prompt(diff, config, regeneration_command))
         return result.text.strip()
 
 
@@ -164,7 +164,7 @@ class GeminiProvider(BaseProvider):
 # ---------------------------------------------------------------------------
 
 class OpenAIProvider(BaseProvider):
-    def generate(self, diff: str, config: dict, regenerate_instructions: str | None = None) -> str:
+    def generate(self, diff: str, config: dict, regeneration_command: str | None = None) -> str:
         try:
             from openai import OpenAI
         except ImportError:
@@ -181,7 +181,7 @@ class OpenAIProvider(BaseProvider):
         resp = client.chat.completions.create(
             model=model,
             messages=[{"role": "user", "content": build_prompt(
-                diff, config, regenerate_instructions)}],
+                diff, config, regeneration_command)}],
             max_tokens=200,
         )
         return resp.choices[0].message.content.strip()

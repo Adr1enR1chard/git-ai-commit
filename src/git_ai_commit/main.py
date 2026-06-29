@@ -72,13 +72,13 @@ def main(dry_run, yes, provider, model, config):
             sys.exit(0)
 
         elif action == "r":
-            instructions = click.prompt("Regenerating instructions (optional)",
+            regeneration_command = click.prompt("Regenerating instructions (optional)",
                                         default=None, show_default=False)
-            if instructions is not None:
-                instructions = f"\n\nPlease provide a new commit message based on the revised instructions {instructions}. The previous message was:\n" + message
+            if regeneration_command is not None:
+                regeneration_command = f"\n\nPlease provide a new commit message based on the revised instructions {regeneration_command}. The previous message was:\n" + message
             click.echo(click.style("\n⟳ Regenerating...", fg="yellow"))
             message = llm.generate(
-                diff, cfg, regenerate_instructions=instructions)
+                diff, cfg, regeneration_command=regeneration_command)
             click.echo(click.style(f"\n  {message}\n", bold=True))
 
         elif action == "e":
