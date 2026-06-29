@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "git-ai-commit"
+version = "0.1.0"
+description = "AI-powered commit message generator with pluggable LLM providers"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Adrien Richard" }]
+keywords = ["git", "ai", "commit", "llm", "ollama", "developer-tools"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Version Control :: Git",
+]
+
+dependencies = [
+    "click>=8.1",
+    "pyyaml>=6.0",
+    "requests>=2.31",   # used by ollama provider
+]
+
+[project.optional-dependencies]
+groq    = ["groq>=0.9"]
+gemini  = ["google-generativeai>=0.7"]
+openai  = ["openai>=1.30"]
+all     = ["groq>=0.9", "google-generativeai>=0.7", "openai>=1.30"]
+dev     = ["pytest>=8", "pytest-mock>=3.14", "ruff>=0.4"]
+
+[project.scripts]
+gac = "git_ai_commit.main:main"
+
+[project.urls]
+Homepage   = "https://github.com/adrienrichard/git-ai-commit"
+Repository = "https://github.com/adrienrichard/git-ai-commit"
+Issues     = "https://github.com/adrienrichard/git-ai-commit/issues"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

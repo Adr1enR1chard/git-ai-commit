@@ -1,0 +1,51 @@
+# ~/.ai-commit/config.yaml
+# git-ai-commit user configuration
+# All fields are optional — defaults are shown below.
+
+# LLM provider: ollama | groq | gemini | openai
+provider: ollama
+
+# Model to use (provider-specific)
+model: qwen2.5-coder:7b
+
+# Commit message language
+language: english
+
+# Commit style: conventional-commits | angular | simple
+style: conventional-commits
+
+# Max characters for the first line of the commit message
+max_length: 72
+
+# Your personal naming conventions (injected into every prompt)
+custom_rules:
+  - "Always mention the affected module in the scope"
+  - "Never use vague words like 'update' or 'change' — be specific"
+  - "If the change is a bug fix, start the body with 'Fixes:' and describe the root cause"
+
+# Auto-detect scope from changed file paths
+# Uses glob-style patterns matched against staged file paths
+scope_map:
+  "src/auth/**": "auth"
+  "src/api/**": "api"
+  "src/ui/**": "ui"
+  "tests/**": "tests"
+  "docs/**": "docs"
+  ".github/**": "ci"
+
+# Provider-specific settings
+ollama:
+  base_url: http://localhost:11434
+
+groq:
+  model: llama-3.3-70b-versatile
+  # api_key: your-key-here   # or set GROQ_API_KEY env var
+
+gemini:
+  model: gemini-2.0-flash
+  # api_key: your-key-here   # or set GEMINI_API_KEY env var
+
+openai:
+  model: gpt-4o-mini
+  base_url: https://api.openai.com/v1
+  # api_key: your-key-here   # or set OPENAI_API_KEY env var
